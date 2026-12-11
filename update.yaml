@@ -3,7 +3,7 @@
 # File: update.yaml
 
 - name: "Update OS packages for Linux"
-  hosts: all
+  hosts: all:!ansible
   become: yes
   vars:
     ansible_ssh_pipelining: true

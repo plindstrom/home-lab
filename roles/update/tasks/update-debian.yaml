@@ -2,11 +2,16 @@
 # Update packages for Debian OS family
 # File: roles/update/tasks/update-debian.yaml
 
+- name: "Refresh apt package cache"
+  ansible.builtin.apt:
+    update_cache: true
+  changed_when: false
+
 - name: "Check for updates using apt"
   ansible.builtin.command:
     cmd: "apt list --upgradeable"
   register: packages_avail
-  failed_when: packages_avail.rc not in [ 0, 100 ]
+  changed_when: false
 
 - name: "Packages to update"
   ansible.builtin.debug:
@@ -15,12 +20,21 @@
 
 - name: "Install updates using apt"
   ansible.builtin.apt:
-    name: "*"
-    state: "latest"
-    update_cache: true
-  notify: "reboot"
+    upgrade: dist
   register: packages_updated
 
 - name: "Packages updated"
   ansible.builtin.debug:
-    var: packages_updated.results
+    var: packages_updated.stdout_lines
+
+- name: "Check if a reboot is required"
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_required
+
+- name: "Request reboot"
+  ansible.builtin.debug:
+    msg: "Reboot required after installing updates."
+  when: reboot_required.stat.exists
+  changed_when: true
+  notify: "reboot"

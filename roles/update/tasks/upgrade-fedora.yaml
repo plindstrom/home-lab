@@ -2,15 +2,19 @@
 # Upgrade Fedora OS distribution
 # File: roles/update/tasks/upgrade-fedora.yaml
 
-- name: "Download Fedora upgrade packages"
-  ansible.builtin.expect:
-    command: "dnf system-upgrade download --releasever={{ new_version }}"
-    responses:
-      "Before you continue": "y"
-      "Is this ok": "y"
-    timeout: 300
-  register: packages_download
+# dnf5 (Fedora 41+) has system-upgrade built in; dnf4 needs the plugin
+- name: "Install dnf system-upgrade plugin"
+  ansible.builtin.dnf:
+    name: "dnf-plugin-system-upgrade"
+    state: "present"
+  when: ansible_facts['distribution_major_version'] | int < 41
 
-- name: "Start the upgrade"
+- name: "Download Fedora {{ cli_new_version }} upgrade packages"
   ansible.builtin.command:
-    cmd: "dnf system-upgrade reboot"
+    cmd: "dnf system-upgrade download --releasever={{ cli_new_version }} -y"
+  changed_when: true
+
+- name: "Reboot into the system upgrade"
+  ansible.builtin.reboot:
+    reboot_command: "dnf system-upgrade reboot"
+    reboot_timeout: 3600
